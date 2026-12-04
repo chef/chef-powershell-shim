@@ -71,6 +71,15 @@ Linux `built_in:build_gem` action is not used.
 
 Use the `Expeditor: Skip Version Bump` or `Expeditor: Skip All` label on a PR to skip the bump and gem build.
 
+### Manual build (fallback)
+
+> **Note:** Only use this if the automated build on merge and promote flow above has not worked and the issue
+> is not yet fixed by release time. Otherwise, rely on the automated flow.
+
+Run `.\.expeditor\manual_gem_release.ps1` on a Windows system to build the gem and push it out. You will need:
+1) Access to the Chef internal Artifactory repo
+2) a Windows build system
+
 ## Contributing/Development
 
 Please read our [Community Contributions Guidelines](https://docs.chef.io/community_contributions.html), and
