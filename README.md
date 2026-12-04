@@ -56,16 +56,27 @@ Finally, ensure that nuget is correctly setup by adding a repo source
 dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org
 ```
 
-### Build on merge
+### Gem build and release
 
-(Broken due to credentials for pushing gem, but also `.\.expeditor\update_version.sh` appears to be broken as well.
+The gem must be built on Windows because it bundles the DLLs compiled from this repo, so Expeditor's
+Linux `built_in:build_gem` action is not used.
 
-`workflows/gem-build.yml` should normally build on merge to `18-Stable`
+1. When a PR is merged to `main`, Expeditor bumps `VERSION`, runs `.expeditor/update_version.sh` (which
+   updates `version.rb` and `Gemfile.lock`) and triggers the `gem_validate/release` Buildkite pipeline.
+2. That pipeline (`.expeditor/scripts/gem_push_artifactory.ps1`) builds the DLLs with Habitat, builds the
+   gem with them and pushes it to the internal Artifactory `omnibus-gems-local` repo.
+3. To release to rubygems.org, promote that version from Slack:
+   `/expeditor promote chef/chef-powershell-shim:main <version>`. Expeditor copies the gem from Artifactory to
+   rubygems.org and rolls the CHANGELOG over.
 
-### Manual build
+Use the `Expeditor: Skip Version Bump` or `Expeditor: Skip All` label on a PR to skip the bump and gem build.
 
-Then run `.\.expeditor\manual_gem_release.ps1` to build the gem and push it out. Releng does not have a Windows centric
-facility to build and push gems to Artifactory automatically. You will need:
+### Manual build (fallback)
+
+> **Note:** Only use this if the automated build on merge and promote flow above has not worked and the issue
+> is not yet fixed by release time. Otherwise, rely on the automated flow.
+
+Run `.\.expeditor\manual_gem_release.ps1` on a Windows system to build the gem and push it out. You will need:
 1) Access to the Chef internal Artifactory repo
 2) a Windows build system
 

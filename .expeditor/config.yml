@@ -7,7 +7,12 @@ slack:
     - sustaining-notify
     - chef-infra-notify
 
-# This publish is triggered by the `built_in:publish_rubygems` artifact_action.
+# Release flow: every merge to main bumps the version and triggers the
+# gem_validate/release pipeline, which builds the gem on Windows with freshly
+# compiled DLLs and pushes it to Artifactory (the "unstable" channel). Promoting that
+# version publishes it from Artifactory to rubygems.org via `built_in:publish_rubygems`:
+#   /expeditor promote chef/chef-powershell-shim:main <version>
+# built_in:build_gem is intentionally not used: it builds on a Linux host, so the gem would not contain the DLLs.
 rubygems:
   - chef-powershell
 
@@ -33,11 +38,11 @@ github:
   major_bump_labels:
     - "Expeditor: Bump Version Major"
 changelog:
-  rollup_header: Changes are already released to RubyGems.org
+  rollup_header: Changes not yet released to rubygems.org
 
 release_branches:
   - main:
-      version_constraint: 18.*   
+      version_constraint: 18.*
 
 subscriptions:
   # These actions are taken, in order they are specified, anytime a Pull Request is merged.
@@ -53,8 +58,6 @@ subscriptions:
           ignore_labels:
             - "Expeditor: Skip Changelog"
             - "Expeditor: Skip All"
-      - built_in:build_gem:
-          only_if: built_in:bump_version
       - trigger_pipeline:habitat/build:
           only_if: built_in:bump_version
           ignore_labels:
@@ -69,5 +72,4 @@ subscriptions:
   - workload: project_promoted:{{agent_id}}:*
     actions:
       - built_in:rollover_changelog
-  # publish_rubygems stays manual (.expeditor/manual_gem_release.ps1)
-  #     - built_in:publish_rubygems      
+      - built_in:publish_rubygems

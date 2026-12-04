@@ -92,8 +92,8 @@ class ChefPowerShell
     # @return [Object] output
     def initialize(script, timeout: -1)
       # This Powershell DLL source lives here: https://github.com/chef/chef-powershell-shim
-      # Every merge into that repo triggers a Habitat build and verification process.
-      # There is no mechanism to build a Windows gem file. It has to be done manually running manual_gem_release.ps1
+      # Every merge into that repo triggers a Habitat build and a Windows gem build pushed to Artifactory;
+      # promoting that version publishes it to rubygems.org.
       # Bundle install ensures that the correct architecture binaries are installed into the path.
       # @powershell_dll = Gem.loaded_specs["chef-powershell"].full_gem_path + "/bin/ruby_bin_folder/#{ENV["PROCESSOR_ARCHITECTURE"]}/Chef.PowerShell.Wrapper.dll"
       @powershell_dll = self.class.resolve_wrapper_dll
