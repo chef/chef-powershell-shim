@@ -97,10 +97,12 @@ gem build chef-powershell.gemspec
 if (-not $?) { throw "gem build failed" }
 Write-Output "`r"
 
-Write-Output "--- :rocket: Pushing gem(s) to Artifactory"
-gem install artifactory -v 3.0.17 --no-document
-if (-not $?) { throw "unable to install the artifactory gem" }
+Write-Output "--- :mag: Verifying the gem contains the compiled DLLs"
+ruby "$project_root\.expeditor\scripts\verify_gem_contents.rb"
+if (-not $?) { throw "gem is missing the compiled DLLs" }
+Write-Output "`r"
 
+Write-Output "--- :rocket: Pushing gem(s) to Artifactory"
 ruby "$project_root\.expeditor\scripts\gem_push_artifactory.rb"
 if (-not $?) { throw "Failed to push gem(s) to Artifactory" }
 
