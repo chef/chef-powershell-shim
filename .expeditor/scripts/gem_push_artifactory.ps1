@@ -33,7 +33,7 @@ $env:HAB_BLDR_CHANNEL = "base-2025"
 $env:HAB_REFRESH_CHANNEL = "base-2025"
 $env:FORCE_FFI_YAJL = "ext"
 $env:PROJECT_NAME = "chef-powershell"
-# TODO: confirm this is the correct internal Artifactory host and local gems repo name for chef-powershell
+# Expeditor's built_in:publish_rubygems promotes from the omnibus-gems-local repo
 $env:ARTIFACTORY_ENDPOINT = "https://artifactory-internal.ps.chef.co/artifactory"
 $env:ARTIFACTORY_GEM_REPO = "omnibus-gems-local"
 
