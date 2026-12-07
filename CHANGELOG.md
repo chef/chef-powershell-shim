@@ -1,23 +1,18 @@
 <!-- usage documentation: http://expeditor-docs.es.chef.io/configuration/changelog/ -->
 This changelog lists individual merged pull requests to chef-powershell and is geared towards developers.
 
-<!-- latest_release 18.6.8 -->
-## [v18.6.8](https://github.com/chef/chef-powershell-shim/tree/v18.6.8) (2026-09-17)
+<!-- latest_release 18.6.9 -->
+## [v18.6.9](https://github.com/chef/chef-powershell-shim/tree/v18.6.9) (2026-12-07)
 
 #### Merged Pull Requests
-- Fixing the build [#385](https://github.com/chef/chef-powershell-shim/pull/385) ([johnmccrae](https://github.com/johnmccrae))
-- No-op: trigger Expeditor version bump on 18-Stable [#384](https://github.com/chef/chef-powershell-shim/pull/384) ([johnmccrae](https://github.com/johnmccrae))
-- Updating the shell script to correctly update both version files [#383](https://github.com/chef/chef-powershell-shim/pull/383) ([johnmccrae](https://github.com/johnmccrae))
-- Add local_build_gems.ps1: run build_gems.ps1 in a Windows Server 2022 Core container [#379](https://github.com/chef/chef-powershell-shim/pull/379) ([tpowell-progress](https://github.com/tpowell-progress))
-- Harden CHEF_POWERSHELL_BIN/architecture resolution and fix a native assembly-resolve crash [#382](https://github.com/chef/chef-powershell-shim/pull/382) ([johnmccrae](https://github.com/johnmccrae))
-- Sync 18-Stable solution with main: upgrade to .NET 10 [#377](https://github.com/chef/chef-powershell-shim/pull/377) ([johnmccrae](https://github.com/johnmccrae))
-- Fix error 126 by registering DLL search directory for Windows PowerShell [#366](https://github.com/chef/chef-powershell-shim/pull/366) ([johnmccrae](https://github.com/johnmccrae))
+- CHEF-45984: Update Gemfile.lock in Expeditor version bump without bundle update [#439](https://github.com/chef/chef-powershell-shim/pull/439) ([neha-p6](https://github.com/neha-p6))
 <!-- latest_release -->
 
 <!-- release_rollup since=18.6.6 -->
 ### Changes not yet released to stable
 
 #### Merged Pull Requests
+- CHEF-45984: Update Gemfile.lock in Expeditor version bump without bundle update [#439](https://github.com/chef/chef-powershell-shim/pull/439) ([neha-p6](https://github.com/neha-p6)) <!-- 18.6.9 -->
 - Fixing a buildkite issue [#435](https://github.com/chef/chef-powershell-shim/pull/435) ([johnmccrae](https://github.com/johnmccrae)) <!-- 18.6.8 -->
 - Converting to an SDK Style project [#432](https://github.com/chef/chef-powershell-shim/pull/432) ([johnmccrae](https://github.com/johnmccrae)) <!-- 18.6.8 -->
 - OOpsy, hab isn&#39;t installed in buildkite [#431](https://github.com/chef/chef-powershell-shim/pull/431) ([johnmccrae](https://github.com/johnmccrae)) <!-- 18.6.8 -->
