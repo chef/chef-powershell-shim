@@ -1,17 +1,18 @@
 <!-- usage documentation: http://expeditor-docs.es.chef.io/configuration/changelog/ -->
 This changelog lists individual merged pull requests to chef-powershell and is geared towards developers.
 
-<!-- latest_release 18.6.9 -->
-## [v18.6.9](https://github.com/chef/chef-powershell-shim/tree/v18.6.9) (2026-12-07)
+<!-- latest_release 18.7.0 -->
+## [v18.7.0](https://github.com/chef/chef-powershell-shim/tree/v18.7.0) (2026-12-07)
 
 #### Merged Pull Requests
-- CHEF-45984: Update Gemfile.lock in Expeditor version bump without bundle update [#439](https://github.com/chef/chef-powershell-shim/pull/439) ([neha-p6](https://github.com/neha-p6))
+- CI: build the chef-powershell gem and install it into unreleased Chef 18/19 for real; move lint/spellcheck out of verify [#437](https://github.com/chef/chef-powershell-shim/pull/437) ([neha-p6](https://github.com/neha-p6))
 <!-- latest_release -->
 
 <!-- release_rollup since=18.6.6 -->
 ### Changes not yet released to stable
 
 #### Merged Pull Requests
+- CI: build the chef-powershell gem and install it into unreleased Chef 18/19 for real; move lint/spellcheck out of verify [#437](https://github.com/chef/chef-powershell-shim/pull/437) ([neha-p6](https://github.com/neha-p6)) <!-- 18.7.0 -->
 - CHEF-45984: Update Gemfile.lock in Expeditor version bump without bundle update [#439](https://github.com/chef/chef-powershell-shim/pull/439) ([neha-p6](https://github.com/neha-p6)) <!-- 18.6.9 -->
 - Fixing a buildkite issue [#435](https://github.com/chef/chef-powershell-shim/pull/435) ([johnmccrae](https://github.com/johnmccrae)) <!-- 18.6.8 -->
 - Converting to an SDK Style project [#432](https://github.com/chef/chef-powershell-shim/pull/432) ([johnmccrae](https://github.com/johnmccrae)) <!-- 18.6.8 -->
