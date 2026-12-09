@@ -19,7 +19,10 @@ required = %w{
 }.map { |dll| "bin/ruby_bin_folder/#{arch}/#{dll}" }
 
 files = Gem::Package.new(gem_path).spec.files
-missing = required - files
+# Windows file names are case-insensitive and the build emits "Chef.Powershell.Wrapper.dll"
+# while the gem loads "Chef.PowerShell.Wrapper.dll", so compare without regard to case.
+present = files.map(&:downcase)
+missing = required.reject { |dll| present.include?(dll.downcase) }
 abort "#{File.basename(gem_path)} is missing DLLs: #{missing.join(", ")}" unless missing.empty?
 
 puts "#{File.basename(gem_path)} contains all #{required.size} required DLLs (#{files.size} files total)"
