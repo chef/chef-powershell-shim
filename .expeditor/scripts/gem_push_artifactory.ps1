@@ -33,7 +33,7 @@ $env:HAB_BLDR_CHANNEL = "base-2025"
 $env:HAB_REFRESH_CHANNEL = "base-2025"
 $env:FORCE_FFI_YAJL = "ext"
 $env:PROJECT_NAME = "chef-powershell"
-# TODO: confirm this is the correct internal Artifactory host and local gems repo name for chef-powershell
+# Expeditor's built_in:publish_rubygems promotes from the omnibus-gems-local repo
 $env:ARTIFACTORY_ENDPOINT = "https://artifactory-internal.ps.chef.co/artifactory"
 $env:ARTIFACTORY_GEM_REPO = "omnibus-gems-local"
 
@@ -97,10 +97,12 @@ gem build chef-powershell.gemspec
 if (-not $?) { throw "gem build failed" }
 Write-Output "`r"
 
-Write-Output "--- :rocket: Pushing gem(s) to Artifactory"
-gem install artifactory -v 3.0.17 --no-document
-if (-not $?) { throw "unable to install the artifactory gem" }
+Write-Output "--- :mag: Verifying the gem contains the compiled DLLs"
+ruby "$project_root\.expeditor\scripts\verify_gem_contents.rb"
+if (-not $?) { throw "gem is missing the compiled DLLs" }
+Write-Output "`r"
 
+Write-Output "--- :rocket: Pushing gem(s) to Artifactory"
 ruby "$project_root\.expeditor\scripts\gem_push_artifactory.rb"
 if (-not $?) { throw "Failed to push gem(s) to Artifactory" }
 
