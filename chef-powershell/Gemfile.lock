@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    chef-powershell (18.7.1)
+    chef-powershell (18.7.2)
       ffi (~> 1.15)
       ffi-yajl (>= 2.2, < 4.0, != 3.0.0)
 

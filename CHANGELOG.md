@@ -1,17 +1,18 @@
 <!-- usage documentation: http://expeditor-docs.es.chef.io/configuration/changelog/ -->
 This changelog lists individual merged pull requests to chef-powershell and is geared towards developers.
 
-<!-- latest_release 18.7.1 -->
-## [v18.7.1](https://github.com/chef/chef-powershell-shim/tree/v18.7.1) (2026-12-09)
+<!-- latest_release 18.7.2 -->
+## [v18.7.2](https://github.com/chef/chef-powershell-shim/tree/v18.7.2) (2026-12-09)
 
 #### Merged Pull Requests
-- CHEF-45984: Release gem via Artifactory on merge, rubygems.org on promote [#440](https://github.com/chef/chef-powershell-shim/pull/440) ([neha-p6](https://github.com/neha-p6))
+- CHEF-45984: Compare gem DLL names case-insensitively in the release check [#449](https://github.com/chef/chef-powershell-shim/pull/449) ([neha-p6](https://github.com/neha-p6))
 <!-- latest_release -->
 
 <!-- release_rollup since=18.6.6 -->
 ### Changes not yet released to stable
 
 #### Merged Pull Requests
+- CHEF-45984: Compare gem DLL names case-insensitively in the release check [#449](https://github.com/chef/chef-powershell-shim/pull/449) ([neha-p6](https://github.com/neha-p6)) <!-- 18.7.2 -->
 - CHEF-45984: Release gem via Artifactory on merge, rubygems.org on promote [#440](https://github.com/chef/chef-powershell-shim/pull/440) ([neha-p6](https://github.com/neha-p6)) <!-- 18.7.1 -->
 - CI: build the chef-powershell gem and install it into unreleased Chef 18/19 for real; move lint/spellcheck out of verify [#437](https://github.com/chef/chef-powershell-shim/pull/437) ([neha-p6](https://github.com/neha-p6)) <!-- 18.7.0 -->
 - CHEF-45984: Update Gemfile.lock in Expeditor version bump without bundle update [#439](https://github.com/chef/chef-powershell-shim/pull/439) ([neha-p6](https://github.com/neha-p6)) <!-- 18.6.9 -->
