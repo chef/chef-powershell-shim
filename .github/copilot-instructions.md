@@ -11,8 +11,6 @@ chef-powershell-shim/
 ├── .github/                           # GitHub workflows and configurations
 │   ├── workflows/                     # CI/CD pipelines
 │   │   ├── ci-main-pull-request-checks-stub.yml
-│   │   ├── gem-build.yml
-│   │   ├── manual-gem-build.yml
 │   │   └── tester.yml
 │   └── dependabot.yml
 ├── Chef.PowerShell/                   # Main .NET PowerShell assembly

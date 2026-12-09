@@ -23,7 +23,7 @@ A .NET Assembly to facilitate communication between Chef and PowerShell on the W
 | `.expeditor/ci/local_verify_in_docker.ps1` | Developers | Runs `verify_gem.ps1` locally in a disposable Windows container. |
 | `.expeditor/ci/local_low_memory_test.ps1` | Developers | Memory-pressure regression test using locally built DLLs. Not run in CI. |
 | `.expeditor/scripts/gem_push_artifactory.ps1` | Buildkite `gem_validate/release` pipeline, triggered by Expeditor after a merge that bumps the version | Builds the gem and pushes it to the internal Artifactory gems repo. |
-| `.expeditor/manual_gem_release.ps1` | Releng, by hand on a Windows machine | Builds the gem and publishes it to RubyGems.org (see "How the gem is released today"). |
+| `.expeditor/manual_gem_release.ps1` | Releng, by hand on a Windows machine | Builds the gem and publishes it to RubyGems.org (see "Manual build (fallback)"). |
 
 ### Development Prerequisites
 
@@ -69,37 +69,40 @@ Finally, ensure that nuget is correctly setup by adding a repo source
 dotnet nuget add source https://api.nuget.org/v3/index.json -n nuget.org
 ```
 
-### How the gem is released today
+### Gem build and release
 
-The gem contains compiled DLLs, so it can only be built on Windows. This is read from the repo configuration; it
-has not been re-run end to end.
+The gem must be built on Windows because it bundles the DLLs compiled from this repo, so Expeditor's
+Linux `built_in:build_gem` action is not used.
 
-1. **PR validation (every PR):** two independent checks, neither of which publishes anything.
-   - GitHub Actions `Lint and spellcheck` (`.github/workflows/lint.yml`) runs style and spellcheck on the commit under test.
-   - The Buildkite `verify` pipeline runs `.expeditor/ci/verify_gem.ps1`: build the DLLs with Habitat, run the gem's
-     specs against them, `gem build` the gem the way a release does, then install that built gem into the newest
-     unreleased Chef 18 (Omnibus from the `current` channel, Habitat from `unstable`) and Chef 19 (Habitat from
-     `unstable`) and run `chef_gem_integration_test.rb` inside each. That test fails unless the Chef under test
-     activated exactly the gem that was built.
-2. **On merge to `main` (automatic, Expeditor, see `.expeditor/config.yml`):**
-   - bumps the version in the `VERSION` file (patch by default; use the `Expeditor: Bump Version Minor/Major`
-     labels for larger bumps, or `Expeditor: Skip Version Bump` to skip),
-   - runs `.expeditor/update_version.sh`, which copies `VERSION` into `chef-powershell/lib/chef-powershell/version.rb`
-     and runs `bundle update chef-powershell --conservative`,
-   - updates the changelog, tags the release, and triggers the `habitat/build` and `gem_validate/release` pipelines.
-3. **`gem_validate/release` (Buildkite, `.expeditor/gem_release.pipeline.yml`):** runs
-   `.expeditor/scripts/gem_push_artifactory.ps1`, which builds the DLLs with Habitat, builds the gem and pushes it to
-   the internal Artifactory gems repo. The Artifactory host and repo name in that script still carry a
-   `TODO: confirm` comment.
-4. **Publishing to RubyGems.org is manual.** The Expeditor `built_in:publish_rubygems` action is commented out in
-   `.expeditor/config.yml`. Someone with RubyGems.org access publishes the merged version using either:
-   - `.\.expeditor\manual_gem_release.ps1` on a Windows machine (builds the DLLs and gem, then runs `gem push` to
-     RubyGems.org), or
-   - the `Manually triggered workflow` GitHub Action (`.github/workflows/manual-gem-build.yml`, `workflow_dispatch`),
-     which pushes with the `GEM_HOST_API_KEY` repository secret.
+**PR validation (every PR):** two independent checks, neither of which publishes anything.
 
-`.github/workflows/gem-build.yml` only runs when a merged PR targeting the retired `18-Stable` branch is labelled
-`build and release`, so it no longer triggers. `.github/workflows/tester.yml` is a manual test workflow.
+- GitHub Actions `Lint and spellcheck` (`.github/workflows/lint.yml`) runs style and spellcheck on the commit under test.
+- The Buildkite `verify` pipeline runs `.expeditor/ci/verify_gem.ps1`: build the DLLs with Habitat, run the gem's
+  specs against them, `gem build` the gem the way a release does, then install that built gem into the newest
+  unreleased Chef 18 (Omnibus from the `current` channel, Habitat from `unstable`) and Chef 19 (Habitat from
+  `unstable`) and run `chef_gem_integration_test.rb` inside each. That test fails unless the Chef under test
+  activated exactly the gem that was built.
+
+**Release:**
+
+1. When a PR is merged to `main`, Expeditor bumps `VERSION`, runs `.expeditor/update_version.sh` (which
+   updates `version.rb` and `Gemfile.lock`) and triggers the `gem_validate/release` Buildkite pipeline.
+2. That pipeline (`.expeditor/scripts/gem_push_artifactory.ps1`) builds the DLLs with Habitat, builds the
+   gem with them and pushes it to the internal Artifactory `omnibus-gems-local` repo.
+3. To release to rubygems.org, promote that version from Slack:
+   `/expeditor promote chef/chef-powershell-shim:main <version>`. Expeditor copies the gem from Artifactory to
+   rubygems.org and rolls the CHANGELOG over.
+
+Use the `Expeditor: Skip Version Bump` or `Expeditor: Skip All` label on a PR to skip the bump and gem build.
+
+### Manual build (fallback)
+
+> **Note:** Only use this if the automated build on merge and promote flow above has not worked and the issue
+> is not yet fixed by release time. Otherwise, rely on the automated flow.
+
+Run `.\.expeditor\manual_gem_release.ps1` on a Windows system to build the gem and push it out. You will need:
+1) Access to the Chef internal Artifactory repo
+2) a Windows build system
 
 ## Contributing/Development
 
