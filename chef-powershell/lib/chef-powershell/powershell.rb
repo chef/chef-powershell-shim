@@ -24,20 +24,48 @@ class ChefPowerShell
   module Kernel32
     extend FFI::Library
     ffi_lib "kernel32"
-    attach_function :SetDllDirectoryA, %i{string}, :int
-    attach_function :SetDefaultDllDirectories, %i{uint32}, :int
-    attach_function :AddDllDirectory, %i{pointer}, :pointer
+    attach_function :LoadLibraryExW, %i{pointer pointer uint32}, :pointer
 
-    # https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-setdefaultdlldirectories
+    # https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw
+    LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR = 0x00000100
     LOAD_LIBRARY_SEARCH_DEFAULT_DIRS = 0x00001000
+    SCOPED_SEARCH_FLAGS = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS
 
-    # AddDllDirectory requires a wide (UTF-16LE), null-terminated string (LPCWSTR).
-    # Returns true if the directory was registered successfully.
-    def self.register_search_directory(path)
-      wide_path = (path + "\0").encode("UTF-16LE")
-      ptr = FFI::MemoryPointer.new(:uint8, wide_path.bytesize)
-      ptr.put_bytes(0, wide_path)
-      !(AddDllDirectory(ptr).address == 0)
+    # Native VC++ runtime DLLs that Chef.PowerShell.Wrapper*.dll depend on.
+    NATIVE_RUNTIME_DLL = /\A(msvcp|vcruntime|concrt|vccorlib)\d*.*\.dll\z/i.freeze
+
+    # LoadLibraryExW requires a wide (UTF-16LE), null-terminated string (LPCWSTR).
+    def self.wide_pointer(str)
+      wide = (str.tr("/", "\\") + "\0").encode("UTF-16LE")
+      ptr = FFI::MemoryPointer.new(:uint8, wide.bytesize)
+      ptr.put_bytes(0, wide)
+      ptr
+    end
+
+    def self.load_library(path)
+      handle = LoadLibraryExW(wide_pointer(path), nil, SCOPED_SEARCH_FLAGS)
+      raise LoadError, "Failed to load #{path} (Win32 error #{FFI.errno})" if handle.null?
+
+      handle
+    end
+
+    # Load the wrapper DLL so its native dependencies resolve, WITHOUT changing the
+    # process-wide DLL search state. SetDefaultDllDirectories / AddDllDirectory /
+    # SetDllDirectory are permanent for the whole process, so after the first
+    # powershell_exec every later LoadLibrary in the host process (Task Scheduler,
+    # version.dll, ...) would search the gem's bin folder and no longer search PATH.
+    #
+    # LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR only applies to this one load, and covers the
+    # wrapper's own directory. VC++ runtime DLLs that live in a different directory
+    # (the flat bin folder, for the nested pwsh wrapper) are loaded first by absolute
+    # path; Windows then satisfies the wrapper's imports from the already-loaded modules.
+    def self.load_wrapper(dll_path, runtime_dir: nil)
+      if runtime_dir
+        Dir.glob(File.join(runtime_dir, "*.dll")).sort.each do |dll|
+          load_library(dll) if File.basename(dll).match?(NATIVE_RUNTIME_DLL)
+        end
+      end
+      load_library(dll_path)
     end
   end
 
@@ -98,26 +126,14 @@ class ChefPowerShell
       # @powershell_dll = Gem.loaded_specs["chef-powershell"].full_gem_path + "/bin/ruby_bin_folder/#{ENV["PROCESSOR_ARCHITECTURE"]}/Chef.PowerShell.Wrapper.dll"
       @powershell_dll = self.class.resolve_wrapper_dll
 
-      # Windows' default LoadLibrary(Ex) search order used by FFI does NOT
-      # include the directory of the DLL being loaded -- FFI loads on Windows
-      # with LOAD_LIBRARY_SEARCH_DEFAULT_DIRS, which only searches the hosting
-      # EXE's directory, System32, and directories registered via
-      # SetDllDirectory/AddDllDirectory (notably *not* PATH or the current
-      # directory). Chef.PowerShell.Wrapper.dll depends on native VC++ runtime
-      # DLLs (vcruntime140.dll, msvcp140.dll, etc.) that live alongside it in
-      # bin_dir, so that directory must be registered explicitly or those
-      # dependent DLLs will fail to resolve (error 126) even though the
-      # wrapper DLL itself loads fine via its absolute path.
-      bin_dir = File.dirname(@powershell_dll)
-      Kernel32.SetDefaultDllDirectories(Kernel32::LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)
-      raise LoadError, "Failed to register DLL search directory: #{bin_dir}" unless Kernel32.register_search_directory(bin_dir)
-
-      # Retained alongside AddDllDirectory for defense in depth / older Windows
-      # compatibility (AddDllDirectory requires Windows 8+/Server 2012+, or
-      # Windows 7 SP1/Server 2008 R2 SP1 with KB2533623).
-      Kernel32.SetDllDirectoryA(bin_dir)
-
       exec(script, timeout: timeout)
+    end
+
+    # Makes the wrapper's native dependencies resolvable. See Kernel32.load_wrapper.
+    # Windows' default LoadLibrary search order used by FFI does not include the DLL's own
+    # directory, so without this the VC++ runtime dependencies fail with error 126.
+    def prepare_native_dependencies
+      Kernel32.load_wrapper(@powershell_dll)
     end
 
     #
@@ -212,6 +228,8 @@ class ChefPowerShell
 
     def exec(script, timeout: -1)
       timeout = -1 if timeout == 0 || timeout.nil?
+
+      prepare_native_dependencies
 
       # Set it every time because the test suite actually switches
       # the DLL pointed to.

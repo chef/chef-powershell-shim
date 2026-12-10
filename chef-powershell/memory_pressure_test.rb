@@ -81,18 +81,6 @@ ENV["CHEF_POWERSHELL_BIN"] = BIN_DIR
 
 class ChefPowerShell
   class Pwsh
-    # AddDllDirectory allocates an OS-tracked "cookie" for every call and is never
-    # released (there is no matching RemoveDllDirectory call anywhere in this repo).
-    # Calling it fresh on every single :pwsh invocation -- as the upstream Pwsh#exec
-    # and smoke_test_dlls.rb do -- leaks one of those cookies per call. That's mostly
-    # invisible in normal use, but a long-running memory-pressure loop like this one
-    # calls Pwsh#exec many times in a tight loop and *will* eventually exhaust the
-    # per-process directory table (observed here as a "Failed to register DLL search
-    # directory" LoadError, not a crash, so it can't silently corrupt anything -- but
-    # it does stop the stress loop short). Work around it here, in the test harness
-    # only, by registering each directory at most once per process.
-    @registered_dll_dirs = {}
-
     def exec(script, timeout: -1)
       original_dml      = ENV["DOTNET_MULTILEVEL_LOOKUP"]
       original_root     = ENV["DOTNET_ROOT"]
@@ -102,16 +90,6 @@ class ChefPowerShell
       ENV["DOTNET_ROOT"]      = BIN_DIR
       ENV["DOTNET_ROOT(x86)"] = BIN_DIR
       @powershell_dll = NET10_DLL
-
-      core_dir = File.dirname(@powershell_dll)
-      Kernel32.SetDefaultDllDirectories(Kernel32::LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)
-      [BIN_DIR, core_dir].each do |dir|
-        next if self.class.instance_variable_get(:@registered_dll_dirs)[dir]
-
-        Kernel32.register_search_directory(dir)
-        self.class.instance_variable_get(:@registered_dll_dirs)[dir] = true
-      end
-      Kernel32.SetDllDirectoryA(core_dir)
 
       ChefPowerShell::PowerShell.instance_method(:exec).bind(self).call(script, timeout: timeout)
     ensure
