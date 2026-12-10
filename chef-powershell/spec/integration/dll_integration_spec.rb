@@ -54,13 +54,6 @@ def raw_powershell(script, timeout: -1)
   orig_bin = ENV["CHEF_POWERSHELL_BIN"]
   ENV["CHEF_POWERSHELL_BIN"] = DLL_BIN_DIR
 
-  # allocate skips PowerShell#initialize, which is what registers the DLL directory so the
-  # wrapper's VC++ runtime dependencies resolve. Do the same here (as raw_pwsh does) rather
-  # than relying on the Ruby's own directory happening to contain those DLLs.
-  ChefPowerShell::Kernel32.SetDefaultDllDirectories(ChefPowerShell::Kernel32::LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)
-  ChefPowerShell::Kernel32.register_search_directory(DLL_BIN_DIR)
-  ChefPowerShell::Kernel32.SetDllDirectoryA(DLL_BIN_DIR)
-
   ps = ChefPowerShell::PowerShell.allocate
   ps.instance_variable_set(:@powershell_dll, NET481_DLL)
   ps.send(:exec, script, timeout: timeout)
@@ -80,18 +73,6 @@ def raw_pwsh(script, timeout: -1)
   ENV["DOTNET_MULTILEVEL_LOOKUP"] = "0"
   ENV["DOTNET_ROOT"]              = DLL_BIN_DIR
   ENV["DOTNET_ROOT(x86)"]         = DLL_BIN_DIR
-
-  # FFI loads DLLs on Windows with LOAD_LIBRARY_SEARCH_DEFAULT_DIRS, which
-  # does not include PATH or the current directory -- only the hosting
-  # EXE's directory, System32, and directories registered via
-  # SetDllDirectory/AddDllDirectory. The wrapper's native CRT dependencies
-  # (vcruntime140.dll, msvcp140.dll, etc.) live in the FLAT bin dir, not the
-  # nested runtime dir alongside the DLL -- register both explicitly. Do not
-  # rely on System32 already having the VC++ redistributable.
-  core_dir = File.dirname(NET10_DLL)
-  ChefPowerShell::Kernel32.SetDefaultDllDirectories(ChefPowerShell::Kernel32::LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)
-  [DLL_BIN_DIR, core_dir].each { |dir| ChefPowerShell::Kernel32.register_search_directory(dir) }
-  ChefPowerShell::Kernel32.SetDllDirectoryA(core_dir)
 
   ps = ChefPowerShell::Pwsh.allocate
   ps.instance_variable_set(:@powershell_dll, NET10_DLL)
@@ -378,12 +359,10 @@ end
 # Regression: PowerShell#initialize must register its own DLL search directory
 # ---------------------------------------------------------------------------
 #
-# Background: AddDllDirectory/SetDefaultDllDirectories mutate GLOBAL,
-# PROCESS-WIDE Windows search-path state that is never unregistered. Because
-# this entire spec file runs in a single rspec process, a missing directory
-# registration in one interpreter's init path can be silently masked by
-# another interpreter's init path having already registered the very same
-# directory earlier in the run (raw_powershell/raw_pwsh above share DLL_BIN_DIR).
+# Background: the wrapper's native dependencies must resolve in each interpreter's
+# init path. Loaded modules are process-wide, so one interpreter's init path having
+# already loaded the VC++ runtime can silently mask a missing load in another
+# interpreter's init path earlier in this single rspec process.
 #
 # This previously hid a real bug: PowerShell#initialize (the Windows
 # PowerShell / .NET Framework 4.8.1 path) never registered `bin_dir` as a DLL
@@ -443,24 +422,22 @@ RSpec.describe "PowerShell#initialize DLL directory registration (process isolat
     expect(stdout).to include("OK")
   end
 
-  # Deterministic regression coverage: assert the actual Kernel32 calls happen,
-  # rather than relying on native DLL resolution failing -- which depends on
-  # whether the VC++ redistributable happens to already be installed on the
-  # machine running the suite (see NOTE above).
-  it "registers bin_dir as a DLL search directory before executing" do
+  # Deterministic regression coverage: the wrapper's dependency directory is handled
+  # with a per-load flag, and the process-wide DLL search state is never modified.
+  # Process-wide changes broke unrelated LoadLibrary calls made later by Chef
+  # (Task Scheduler, version.dll) once powershell_exec had been used.
+  it "loads the wrapper with a scoped search and does not change process-wide DLL search state" do
     orig_bin = ENV["CHEF_POWERSHELL_BIN"]
     ENV["CHEF_POWERSHELL_BIN"] = DLL_BIN_DIR
 
-    allow(ChefPowerShell::Kernel32).to receive(:SetDefaultDllDirectories).and_call_original
-    allow(ChefPowerShell::Kernel32).to receive(:register_search_directory).and_call_original
-    allow(ChefPowerShell::Kernel32).to receive(:SetDllDirectoryA).and_call_original
+    allow(ChefPowerShell::Kernel32).to receive(:load_wrapper).and_call_original
 
     ChefPowerShell::PowerShell.new("$PSVersionTable", timeout: -1)
 
-    expect(ChefPowerShell::Kernel32).to have_received(:SetDefaultDllDirectories)
-      .with(ChefPowerShell::Kernel32::LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)
-    expect(ChefPowerShell::Kernel32).to have_received(:register_search_directory).with(DLL_BIN_DIR)
-    expect(ChefPowerShell::Kernel32).to have_received(:SetDllDirectoryA).with(DLL_BIN_DIR)
+    expect(ChefPowerShell::Kernel32).to have_received(:load_wrapper)
+    %i{SetDefaultDllDirectories SetDllDirectoryA AddDllDirectory}.each do |name|
+      expect(ChefPowerShell::Kernel32).not_to respond_to(name)
+    end
   ensure
     ENV["CHEF_POWERSHELL_BIN"] = orig_bin
   end
