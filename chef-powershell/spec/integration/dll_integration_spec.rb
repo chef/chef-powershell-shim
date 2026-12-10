@@ -422,6 +422,73 @@ RSpec.describe "PowerShell#initialize DLL directory registration (process isolat
     expect(stdout).to include("OK")
   end
 
+  # Behavioral regression for chef/chef Windows functional spec failures seen with
+  # chef-powershell 18.7.2 (windows_task 0x8007007F, version_info, windows_pagefile...):
+  # initializing PowerShell/Pwsh permanently changed the host process's DLL search
+  # path, so later LoadLibrary calls by unrelated code stopped searching PATH. This
+  # loads a DLL that is only reachable through PATH before and after running both
+  # interpreters, in a fresh process, and requires it to keep loading.
+  it "does not change how unrelated LoadLibrary calls resolve DLLs after PowerShell and Pwsh run" do
+    gem_root = File.expand_path("../..", __dir__)
+    run_pwsh = File.exist?(NET10_DLL)
+
+    script = <<~RUBY
+      require "chef-powershell"
+      require "fileutils"
+      require "tmpdir"
+
+      module Probe
+        extend FFI::Library
+        ffi_lib "kernel32"
+        attach_function :LoadLibraryW, %i{pointer}, :pointer
+        attach_function :FreeLibrary, %i{pointer}, :int
+        attach_function :GetLastError, [], :uint32
+
+        def self.load(name)
+          wide = (name + "\\0").encode("UTF-16LE")
+          buf = FFI::MemoryPointer.new(:uint8, wide.bytesize)
+          buf.put_bytes(0, wide)
+          h = LoadLibraryW(buf)
+          return "failed (Win32 error \#{GetLastError()})" if h.null?
+
+          FreeLibrary(h)
+          "ok"
+        end
+      end
+
+      # A uniquely named copy of a system DLL is not a KnownDLL, so it can only be
+      # found through the standard search order, which includes PATH.
+      dir = Dir.mktmpdir("dll_probe")
+      FileUtils.cp(File.join(ENV["SystemRoot"], "System32", "bcrypt.dll"), File.join(dir, "chefprobe.dll"))
+      ENV["PATH"] = dir + File::PATH_SEPARATOR + ENV["PATH"]
+
+      before = Probe.load("chefprobe.dll")
+      raise "baseline probe load \#{before}" unless before == "ok"
+
+      raise "powershell errors" unless ChefPowerShell::PowerShell.new("$PSVersionTable", timeout: -1).errors.empty?
+      #{run_pwsh ? 'ChefPowerShell::Pwsh.new("$PSVersionTable", timeout: -1)' : ""}
+
+      after = Probe.load("chefprobe.dll")
+      raise "PATH-only DLL load changed after PowerShell ran: \#{after}" unless after == "ok"
+
+      puts "OK"
+    RUBY
+
+    env = { "CHEF_POWERSHELL_BIN" => DLL_BIN_DIR }
+    stdout, stderr, status = Tempfile.create(["dll_search_state_check", ".rb"]) do |file|
+      file.write(script)
+      file.close
+
+      Bundler.with_unbundled_env do
+        Open3.capture3(env, "bundle", "exec", "ruby", file.path, chdir: gem_root)
+      end
+    end
+
+    expect(status.success?).to be(true),
+      "subprocess failed (exit #{status.exitstatus}):\nSTDOUT:\n#{stdout}\nSTDERR:\n#{stderr}"
+    expect(stdout).to include("OK")
+  end
+
   # Deterministic regression coverage: the wrapper's dependency directory is handled
   # with a per-load flag, and the process-wide DLL search state is never modified.
   # Process-wide changes broke unrelated LoadLibrary calls made later by Chef
@@ -435,9 +502,6 @@ RSpec.describe "PowerShell#initialize DLL directory registration (process isolat
     ChefPowerShell::PowerShell.new("$PSVersionTable", timeout: -1)
 
     expect(ChefPowerShell::Kernel32).to have_received(:load_wrapper)
-    %i{SetDefaultDllDirectories SetDllDirectoryA AddDllDirectory}.each do |name|
-      expect(ChefPowerShell::Kernel32).not_to respond_to(name)
-    end
   ensure
     ENV["CHEF_POWERSHELL_BIN"] = orig_bin
   end
