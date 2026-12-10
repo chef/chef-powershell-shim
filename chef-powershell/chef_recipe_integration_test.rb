@@ -46,6 +46,57 @@ File.write(File.join(cookbook, "default.rb"), <<~RECIPE)
       raise "powershell_exec returned \#{result.result.inspect}, expected \\"3\\"" unless result.result == "3"
     end
   end
+  # Regression guard for chef-powershell 18.7.2: running powershell_exec used to permanently change
+  # the process-wide DLL search path, which broke later, unrelated Windows API calls in the same
+  # chef-client run (windows_task failed with 0x8007007F, version.dll lookups, windows_pagefile...).
+  # These resources run AFTER powershell_script/powershell_exec above, in the same process.
+  ruby_block "path_only_dll_still_loads_after_powershell_exec" do
+    block do
+      require "ffi"
+      require "fileutils"
+      require "tmpdir"
+
+      probe = Module.new do
+        extend FFI::Library
+        ffi_lib "kernel32"
+        attach_function :LoadLibraryW, %i{pointer}, :pointer
+        attach_function :FreeLibrary, %i{pointer}, :int
+        attach_function :GetLastError, [], :uint32
+      end
+
+      # A uniquely named copy of a system DLL is not a KnownDLL, so it is only found through the
+      # standard search order, which includes PATH.
+      dir = Dir.mktmpdir("dll_probe")
+      FileUtils.cp(File.join(ENV["SystemRoot"], "System32", "bcrypt.dll"), File.join(dir, "chefprobe.dll"))
+      old_path = ENV["PATH"]
+      ENV["PATH"] = dir + File::PATH_SEPARATOR + old_path
+      begin
+        wide = "chefprobe.dll\\0".encode("UTF-16LE")
+        buf = FFI::MemoryPointer.new(:uint8, wide.bytesize)
+        buf.put_bytes(0, wide)
+        handle = probe.LoadLibraryW(buf)
+        raise "PATH-only DLL no longer loads after powershell_exec (Win32 error \#{probe.GetLastError})" if handle.null?
+
+        probe.FreeLibrary(handle)
+      ensure
+        ENV["PATH"] = old_path
+        FileUtils.rm_rf(dir)
+      end
+    end
+  end
+
+  # Task Scheduler's RegisterTaskDefinition was the first thing to fail with 18.7.2
+  windows_task "chef_powershell_verify_task" do
+    command "cmd.exe /c exit 0"
+    frequency :daily
+    start_time "23:59"
+    action :create
+  end
+
+  windows_task "chef_powershell_verify_task_cleanup" do
+    task_name "chef_powershell_verify_task"
+    action :delete
+  end
 RECIPE
 
 chef_client = ENV["CHEF_CLIENT_COMMAND"].to_s
@@ -77,7 +128,7 @@ end
 FileUtils.rm_rf(work)
 
 if failures.empty?
-  puts "OK: Chef converged a recipe using powershell_script (with guard) and powershell_exec"
+  puts "OK: Chef converged a recipe using powershell_script (with guard) and powershell_exec, then DLL loading and windows_task still worked"
   exit 0
 else
   puts "Chef recipe integration checks FAILED:"
