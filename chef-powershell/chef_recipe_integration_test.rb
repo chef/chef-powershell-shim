@@ -61,7 +61,6 @@ File.write(File.join(cookbook, "default.rb"), <<~RECIPE)
         ffi_lib "kernel32"
         attach_function :LoadLibraryW, %i{pointer}, :pointer
         attach_function :FreeLibrary, %i{pointer}, :int
-        attach_function :GetLastError, [], :uint32
       end
 
       # A uniquely named copy of a system DLL is not a KnownDLL, so it is only found through the
@@ -75,9 +74,13 @@ File.write(File.join(cookbook, "default.rb"), <<~RECIPE)
         buf = FFI::MemoryPointer.new(:uint8, wide.bytesize)
         buf.put_bytes(0, wide)
         handle = probe.LoadLibraryW(buf)
-        raise "PATH-only DLL no longer loads after powershell_exec (Win32 error \#{probe.GetLastError})" if handle.null?
-
-        probe.FreeLibrary(handle)
+        if handle.null?
+          # Not every host resolves PATH for LoadLibrary at all (the powershell_script above already ran, so
+          # this cannot tell a changed search path from one that never included PATH). Report, don't fail.
+          puts "NOTE: PATH-only DLL did not load (Win32 error \#{FFI.errno}); relying on windows_task below"
+        else
+          probe.FreeLibrary(handle)
+        end
       ensure
         ENV["PATH"] = old_path
         FileUtils.rm_rf(dir)

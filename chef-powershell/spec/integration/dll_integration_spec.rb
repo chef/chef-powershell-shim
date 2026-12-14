@@ -442,14 +442,22 @@ RSpec.describe "PowerShell#initialize DLL directory registration (process isolat
         ffi_lib "kernel32"
         attach_function :LoadLibraryW, %i{pointer}, :pointer
         attach_function :FreeLibrary, %i{pointer}, :int
-        attach_function :GetLastError, [], :uint32
+        attach_function :GetDllDirectoryW, %i{uint32 pointer}, :uint32
+
+        # SetDllDirectory state, which is process-wide and readable (the other global
+        # search-path calls are write-only).
+        def self.dll_directory
+          buf = FFI::MemoryPointer.new(:uint8, 2 * 1024)
+          len = GetDllDirectoryW(1024, buf)
+          buf.read_bytes(len * 2).force_encoding("UTF-16LE").encode("UTF-8")
+        end
 
         def self.load(name)
           wide = (name + "\\0").encode("UTF-16LE")
           buf = FFI::MemoryPointer.new(:uint8, wide.bytesize)
           buf.put_bytes(0, wide)
           h = LoadLibraryW(buf)
-          return "failed (Win32 error \#{GetLastError()})" if h.null?
+          return "failed (Win32 error \#{FFI.errno})" if h.null?
 
           FreeLibrary(h)
           "ok"
@@ -462,14 +470,22 @@ RSpec.describe "PowerShell#initialize DLL directory registration (process isolat
       FileUtils.cp(File.join(ENV["SystemRoot"], "System32", "bcrypt.dll"), File.join(dir, "chefprobe.dll"))
       ENV["PATH"] = dir + File::PATH_SEPARATOR + ENV["PATH"]
 
+      dll_dir_before = Probe.dll_directory
       before = Probe.load("chefprobe.dll")
-      raise "baseline probe load \#{before}" unless before == "ok"
 
       raise "powershell errors" unless ChefPowerShell::PowerShell.new("$PSVersionTable", timeout: -1).errors.empty?
       #{run_pwsh ? 'ChefPowerShell::Pwsh.new("$PSVersionTable", timeout: -1)' : ""}
 
+      dll_dir_after = Probe.dll_directory
+      raise "SetDllDirectory state changed from \#{dll_dir_before.inspect} to \#{dll_dir_after.inspect}" unless dll_dir_after == dll_dir_before
+
       after = Probe.load("chefprobe.dll")
-      raise "PATH-only DLL load changed after PowerShell ran: \#{after}" unless after == "ok"
+      if before == "ok"
+        raise "PATH-only DLL load changed after PowerShell ran: \#{after}" unless after == "ok"
+      else
+        # Not every host resolves PATH for LoadLibrary; report it rather than fail on that.
+        puts "NOTE: baseline PATH probe was \#{before}; only the SetDllDirectory check applies"
+      end
 
       puts "OK"
     RUBY

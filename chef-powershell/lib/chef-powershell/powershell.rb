@@ -32,7 +32,7 @@ class ChefPowerShell
     SCOPED_SEARCH_FLAGS = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS
 
     # Native VC++ runtime DLLs that Chef.PowerShell.Wrapper*.dll depend on.
-    NATIVE_RUNTIME_DLL = /\A(msvcp|vcruntime|concrt|vccorlib)\d*.*\.dll\z/i.freeze
+    NATIVE_RUNTIME_DLL = /\A(msvcp|vcruntime|concrt|vccorlib)\d*.*\.dll\z/i
 
     # LoadLibraryExW requires a wide (UTF-16LE), null-terminated string (LPCWSTR).
     def self.wide_pointer(str)
