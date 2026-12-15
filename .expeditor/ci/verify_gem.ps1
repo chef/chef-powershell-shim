@@ -224,12 +224,16 @@ function Update-ChefPowerShellPins {
   # Matches `gem "chef-powershell", "= 18.6.6"`, `chef-powershell (= 18.6.6)`, `chef-powershell-18.6.6`
   # and the gemspec form `<chef-powershell>.freeze, ["= 18.6.6".freeze]`
   $pin_pattern = "(chef-powershell[^\r\n0-9]*?)$([regex]::Escape($OldVersion))(?![\d.])"
+  # Chef also ships pessimistic constraints (`chef-powershell (~> 18.6.0)`) whose version need not equal the
+  # vendored one; they exclude the next minor (18.7.x), so rewrite them to the new version as well.
+  $tilde_pattern = "(chef-powershell[^\r\n0-9]*?~>\s*)\d+(?:\.\d+)+"
   $repointed = 0
   $utf8 = New-Object System.Text.UTF8Encoding($false)
   Get-ChildItem $Root -Recurse -File -Include $Include -ErrorAction SilentlyContinue |
     Where-Object { $_.Length -lt 1MB -and $_.Extension -notin ".exe", ".dll", ".so" } | ForEach-Object {
     $text = [System.IO.File]::ReadAllText($_.FullName)
     $updated = [regex]::Replace($text, $pin_pattern, "`${1}$NewVersion")
+    $updated = [regex]::Replace($updated, $tilde_pattern, "`${1}$NewVersion")
     if ($updated -ne $text) {
       [System.IO.File]::WriteAllText($_.FullName, $updated, $utf8)
       Write-Output "Repointed the chef-powershell $OldVersion pin in $($_.FullName)"
