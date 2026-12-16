@@ -21,11 +21,11 @@ Gem::Specification.new do |spec|
   spec.add_dependency "ffi-yajl", ">= 2.2", "!= 3.0.0", "< 4.0"
 
   spec.metadata = {
-    "bug_tracker_uri" => "https://github.com/chef/chef/issues",
-    "changelog_uri" => "https://github.com/chef/chef-powershell-shim/CHANGELOG.md",
-    "documentation_uri" => "https://github.com/chef/chef-powershell-shim/chef-powershell/README.md",
-    "homepage_uri" => "https://github.com/chef/chef/tree/18-Stable/chef-powershell",
-    "source_code_uri" => "https://github.com/chef/chef-powershell-shim/chef-powershell",
+    "bug_tracker_uri" => "https://github.com/chef/chef-powershell-shim/issues",
+    "changelog_uri" => "https://github.com/chef/chef-powershell-shim/blob/main/CHANGELOG.md",
+    "documentation_uri" => "https://github.com/chef/chef-powershell-shim/blob/main/chef-powershell/README.md",
+    "homepage_uri" => "https://github.com/chef/chef-powershell-shim/tree/main/chef-powershell",
+    "source_code_uri" => "https://github.com/chef/chef-powershell-shim/tree/main/chef-powershell",
   }
 
   spec.require_paths = %w{lib bin}
