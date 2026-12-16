@@ -123,6 +123,21 @@ This ensures that chef-powershell updates can be deployed independently of Chef 
 
 If the automatic installation fails or you need to manually install the DLL files, you can find them in the gem's installation directory under `bin\ruby_bin_folder\AMD64\` and copy them to your Chef installation's `embedded\bin` directory.
 
+## How the Wrapper DLL Is Loaded
+
+The first `powershell_exec` call loads the native wrapper DLL (`Chef.PowerShell.Wrapper.dll` for `:powershell`,
+`Chef.PowerShell.Wrapper.Core.dll` for `:pwsh`) from the gem's `bin\ruby_bin_folder\<ARCH>\` folder
+(or from `CHEF_POWERSHELL_BIN`). The wrapper depends on the Visual C++ runtime DLLs shipped in that folder, and the
+default `LoadLibrary` search order does not look there. The gem therefore loads the wrapper with
+`LoadLibraryExW` and the `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS` flags
+(`Kernel32.load_wrapper`). For `:pwsh`, whose wrapper sits in a nested `shared\Microsoft.NETCore.App` folder, the
+Visual C++ runtime DLLs in the flat folder are loaded first by absolute path.
+
+The gem deliberately does **not** call `SetDefaultDllDirectories`, `AddDllDirectory` or `SetDllDirectory`. Those
+change the DLL search order for the whole process permanently, so every later `LoadLibrary` in the host process
+(for example Task Scheduler or `version.dll`) would stop searching `PATH`. Do not reintroduce them; the integration
+specs in `spec/integration/dll_integration_spec.rb` fail if the process-wide search state changes.
+
 ## Testing a Built Package
 
 Point the scripts in this directory at the `bin` folder of a built Habitat package, either as an argument or with `CHEF_POWERSHELL_BIN`:
