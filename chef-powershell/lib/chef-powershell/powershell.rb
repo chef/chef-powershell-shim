@@ -62,12 +62,12 @@ class ChefPowerShell
     #
     # Once a wrapper has loaded, the module stays in the process, so it is only loaded again if
     # a different DLL path is requested (the test suite switches the DLL).
-    LOADED_WRAPPERS = {}
     LOADED_WRAPPERS_LOCK = Mutex.new
+    @loaded_wrappers = {}
 
     def self.load_wrapper(dll_path, runtime_dir: nil)
       LOADED_WRAPPERS_LOCK.synchronize do
-        return if LOADED_WRAPPERS[dll_path]
+        return if @loaded_wrappers[dll_path]
 
         if runtime_dir
           Dir.glob(File.join(runtime_dir, "*.dll")).sort.each do |dll|
@@ -75,7 +75,7 @@ class ChefPowerShell
           end
         end
         load_library(dll_path)
-        LOADED_WRAPPERS[dll_path] = true
+        @loaded_wrappers[dll_path] = true
       end
     end
   end
