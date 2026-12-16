@@ -525,6 +525,14 @@ puts ENV["CHEF_POWERSHELL_BIN"]
 puts Gem.loaded_specs["chef-powershell"].full_gem_path + "/bin/ruby_bin_folder/AMD64/"
 ```
 
+### Error 126 ("The specified module could not be found") when loading the wrapper
+
+A dependency of the wrapper DLL (usually a Visual C++ runtime DLL such as `vcruntime140.dll`) was not found next to
+it. Check that the DLLs are present in `bin/ruby_bin_folder/<ARCH>/`, and see `Kernel32.load_wrapper` in
+`lib/chef-powershell/powershell.rb`. Do not fix this by calling `SetDllDirectory`, `AddDllDirectory` or
+`SetDefaultDllDirectories`. They change the DLL search order for the whole process and break unrelated DLL loads
+later in the same process.
+
 ### "hostfxr.dll not found" or "The framework 'Microsoft.NETCore.App' was not found"
 
 The `.NET 10` runtime layout inside the package is incomplete. Run `verify_hab_build.rb` to check
