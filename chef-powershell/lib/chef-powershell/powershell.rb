@@ -59,13 +59,24 @@ class ChefPowerShell
     # wrapper's own directory. VC++ runtime DLLs that live in a different directory
     # (the flat bin folder, for the nested pwsh wrapper) are loaded first by absolute
     # path; Windows then satisfies the wrapper's imports from the already-loaded modules.
+    #
+    # Once a wrapper has loaded, the module stays in the process, so it is only loaded again if
+    # a different DLL path is requested (the test suite switches the DLL).
+    LOADED_WRAPPERS = {}
+    LOADED_WRAPPERS_LOCK = Mutex.new
+
     def self.load_wrapper(dll_path, runtime_dir: nil)
-      if runtime_dir
-        Dir.glob(File.join(runtime_dir, "*.dll")).sort.each do |dll|
-          load_library(dll) if File.basename(dll).match?(NATIVE_RUNTIME_DLL)
+      LOADED_WRAPPERS_LOCK.synchronize do
+        return if LOADED_WRAPPERS[dll_path]
+
+        if runtime_dir
+          Dir.glob(File.join(runtime_dir, "*.dll")).sort.each do |dll|
+            load_library(dll) if File.basename(dll).match?(NATIVE_RUNTIME_DLL)
+          end
         end
+        load_library(dll_path)
+        LOADED_WRAPPERS[dll_path] = true
       end
-      load_library(dll_path)
     end
   end
 

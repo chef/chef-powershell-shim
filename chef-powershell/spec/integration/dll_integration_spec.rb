@@ -522,6 +522,19 @@ RSpec.describe "PowerShell#initialize DLL directory registration (process isolat
     ENV["CHEF_POWERSHELL_BIN"] = orig_bin
   end
 
+  it "loads the same wrapper DLL only once across executions" do
+    orig_bin = ENV["CHEF_POWERSHELL_BIN"]
+    ENV["CHEF_POWERSHELL_BIN"] = DLL_BIN_DIR
+
+    ChefPowerShell::PowerShell.new("$PSVersionTable", timeout: -1)
+    allow(ChefPowerShell::Kernel32).to receive(:load_library).and_call_original
+    ChefPowerShell::PowerShell.new("$PSVersionTable", timeout: -1)
+
+    expect(ChefPowerShell::Kernel32).not_to have_received(:load_library)
+  ensure
+    ENV["CHEF_POWERSHELL_BIN"] = orig_bin
+  end
+
   # Regression coverage for a real bug: powershell_exec.rb used to unconditionally
   # overwrite CHEF_POWERSHELL_BIN with the loaded gem's own bin path at require time,
   # silently clobbering an explicit override (e.g. pointing at a freshly built Habitat
