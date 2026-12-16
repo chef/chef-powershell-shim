@@ -1,10 +1,18 @@
 <!-- usage documentation: http://expeditor-docs.es.chef.io/configuration/changelog/ -->
 This changelog lists individual merged pull requests to chef-powershell and is geared towards developers.
 
-<!-- latest_release -->
+<!-- latest_release 18.7.3 -->
+## [v18.7.3](https://github.com/chef/chef-powershell-shim/tree/v18.7.3) (2026-12-16)
+
+#### Merged Pull Requests
+- CHEF-46409: Load wrapper DLLs with scoped search, not process-wide DLL search state [#450](https://github.com/chef/chef-powershell-shim/pull/450) ([neha-p6](https://github.com/neha-p6))
 <!-- latest_release -->
 
-<!-- release_rollup -->
+<!-- release_rollup since=18.7.2 -->
+### Changes not yet released to rubygems.org
+
+#### Merged Pull Requests
+- CHEF-46409: Load wrapper DLLs with scoped search, not process-wide DLL search state [#450](https://github.com/chef/chef-powershell-shim/pull/450) ([neha-p6](https://github.com/neha-p6)) <!-- 18.7.3 -->
 <!-- release_rollup -->
 
 <!-- latest_stable_release -->
