@@ -1,21 +1,19 @@
 <!-- usage documentation: http://expeditor-docs.es.chef.io/configuration/changelog/ -->
 This changelog lists individual merged pull requests to chef-powershell and is geared towards developers.
 
-<!-- latest_release 18.7.3 -->
-## [v18.7.3](https://github.com/chef/chef-powershell-shim/tree/v18.7.3) (2026-12-16)
-
-#### Merged Pull Requests
-- CHEF-46409: Load wrapper DLLs with scoped search, not process-wide DLL search state [#450](https://github.com/chef/chef-powershell-shim/pull/450) ([neha-p6](https://github.com/neha-p6))
+<!-- latest_release -->
 <!-- latest_release -->
 
-<!-- release_rollup since=18.7.2 -->
-### Changes not yet released to rubygems.org
-
-#### Merged Pull Requests
-- CHEF-46409: Load wrapper DLLs with scoped search, not process-wide DLL search state [#450](https://github.com/chef/chef-powershell-shim/pull/450) ([neha-p6](https://github.com/neha-p6)) <!-- 18.7.3 -->
+<!-- release_rollup -->
 <!-- release_rollup -->
 
 <!-- latest_stable_release -->
+## [v18.7.3](https://github.com/chef/chef-powershell-shim/tree/v18.7.3) (2026-12-17)
+
+#### Merged Pull Requests
+- CHEF-46409: Load wrapper DLLs with scoped search, not process-wide DLL search state [#450](https://github.com/chef/chef-powershell-shim/pull/450) ([neha-p6](https://github.com/neha-p6))
+<!-- latest_stable_release -->
+
 ## [v18.7.2](https://github.com/chef/chef-powershell-shim/tree/v18.7.2) (2026-12-10)
 
 #### Merged Pull Requests
@@ -41,7 +39,6 @@ This changelog lists individual merged pull requests to chef-powershell and is g
 - CI: build the chef-powershell gem and install it into unreleased Chef 18/19 for real; move lint/spellcheck out of verify [#437](https://github.com/chef/chef-powershell-shim/pull/437) ([neha-p6](https://github.com/neha-p6))
 - CHEF-45984: Release gem via Artifactory on merge, rubygems.org on promote [#440](https://github.com/chef/chef-powershell-shim/pull/440) ([neha-p6](https://github.com/neha-p6))
 - CHEF-45984: Compare gem DLL names case-insensitively in the release check [#449](https://github.com/chef/chef-powershell-shim/pull/449) ([neha-p6](https://github.com/neha-p6))
-<!-- latest_stable_release -->
 
 ## [v18.6.6](https://github.com/chef/chef-powershell-shim/tree/v18.6.6) (2025-10-31)
 
